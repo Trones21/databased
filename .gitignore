@@ -1,0 +1,26 @@
+# Go
+/bin/
+*.exe
+collector.zip
+bootstrap
+
+# Env / secrets
+.env
+*.local.json
+!examples/config.local.json
+
+# Node / web
+web/node_modules/
+web/dist/
+
+# Terraform
+deploy/terraform/**/.terraform/
+deploy/terraform/**/*.tfstate
+deploy/terraform/**/*.tfstate.*
+deploy/terraform/**/*.tfvars
+!deploy/terraform/**/*.example.tfvars
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

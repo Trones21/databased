@@ -1,0 +1,126 @@
+# Local development stack:
+#   - central metrics Postgres (initialized from migrations/)
+#   - two sample source Postgres databases (seeded so charts work immediately)
+#   - the API
+#   - the collector, looping on a short interval so the dashboard fills in
+#   - the Vite dev server for the dashboard
+#
+# Usage:  docker compose up --build
+#         open http://localhost:5173
+
+services:
+  central:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: databased
+      POSTGRES_PASSWORD: databased
+      POSTGRES_DB: databased
+    # Host port is only for connecting to the central DB from your machine;
+    # the API/collector reach it over the internal network at central:5432.
+    # If host 5432 is taken (e.g. a local Postgres), set CENTRAL_HOST_PORT.
+    ports: ["${CENTRAL_HOST_PORT:-5432}:5432"]
+    volumes:
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U databased"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Local-only: loads demo snapshot history + a sample comparison once the
+  # central DB (schema from migrations/) is healthy. The seed self-skips if data
+  # already exists, so it effectively runs once per fresh volume (cleared by
+  # `docker compose down -v`). Not part of migrations/ — real deployments stay
+  # empty and fill in from the live collector.
+  central-seed:
+    image: postgres:16
+    environment:
+      PGPASSWORD: databased
+    volumes:
+      - ./docker/central-seed.sql:/seed/central-seed.sql:ro
+    command: ["psql", "-h", "central", "-U", "databased", "-d", "databased", "-v", "ON_ERROR_STOP=1", "-f", "/seed/central-seed.sql"]
+    restart: "no"
+    depends_on:
+      central:
+        condition: service_healthy
+
+  source-db-1:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: apres_apply_prod
+    volumes:
+      - ./docker/source1:/docker-entrypoint-initdb.d:ro
+
+  source-db-2:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fxf_prod
+    volumes:
+      - ./docker/source2:/docker-entrypoint-initdb.d:ro
+
+  source-db-3:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: talktopus
+    volumes:
+      - ./docker/source3:/docker-entrypoint-initdb.d:ro
+
+  source-db-4:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: insightsmesh
+    volumes:
+      - ./docker/source4:/docker-entrypoint-initdb.d:ro
+
+  api:
+    build: .
+    command: databased-api
+    environment:
+      CENTRAL_DB_URL: postgres://databased:databased@central:5432/databased?sslmode=disable
+      API_ADDR: ":8080"
+      # ALLOWED_EMAILS / CLERK_JWKS_URL left unset => auth disabled for local dev
+    # If host 8080 is taken (another app already uses it), set API_HOST_PORT.
+    # The web service's VITE_API_BASE_URL below tracks the same value so the
+    # browser keeps reaching the API.
+    ports: ["${API_HOST_PORT:-8080}:8080"]
+    depends_on:
+      central:
+        condition: service_healthy
+
+  collector:
+    build: .
+    # Loop on a short interval locally so time-series charts populate quickly.
+    command: >
+      sh -c "while true; do
+               databased-collector -config /app/examples/config.local.json || true;
+               sleep ${COLLECT_INTERVAL:-60};
+             done"
+    environment:
+      CENTRAL_DB_URL: postgres://databased:databased@central:5432/databased?sslmode=disable
+    depends_on:
+      central:
+        condition: service_healthy
+      # Wait for the demo seed so the collector's first snapshot doesn't pre-empt
+      # the self-skip guard (which seeds only when table_row_counts is empty).
+      central-seed:
+        condition: service_completed_successfully
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      # Must match the API's published host port (API_HOST_PORT) — this URL is
+      # used by the browser, not the container network.
+      VITE_API_BASE_URL: http://localhost:${API_HOST_PORT:-8080}
+    ports: ["${WEB_HOST_PORT:-5173}:5173"]
+    volumes:
+      - ./web:/app

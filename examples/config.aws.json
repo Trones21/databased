@@ -1,0 +1,22 @@
+[
+  {
+    "project_name": "Apres Apply",
+    "source_name": "apres_apply_prod",
+    "database_name": "apres_apply_prod",
+    "host": "apres-apply.abcdef123456.us-east-1.rds.amazonaws.com",
+    "port": 5432,
+    "secret_id": "databased/sources/apres_apply_prod",
+    "engine": "postgres",
+    "collection_mode": "direct_stats"
+  },
+  {
+    "project_name": "Frame by Frame Social",
+    "source_name": "fxf_prod",
+    "database_name": "fxf_prod",
+    "host": "fxf.abcdef123456.us-east-1.rds.amazonaws.com",
+    "port": 5432,
+    "secret_id": "databased/sources/fxf_prod",
+    "engine": "postgres",
+    "collection_mode": "installed_function"
+  }
+]

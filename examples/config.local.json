@@ -1,0 +1,50 @@
+[
+  {
+    "project_name": "Apres Apply",
+    "source_name": "apres_apply_prod",
+    "database_name": "apres_apply_prod",
+    "host": "source-db-1",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "metrics_reader",
+    "password": "metrics_reader",
+    "sslmode": "disable"
+  },
+  {
+    "project_name": "Frame by Frame Social",
+    "source_name": "fxf_prod",
+    "database_name": "fxf_prod",
+    "host": "source-db-2",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "metrics_reader",
+    "password": "metrics_reader",
+    "sslmode": "disable"
+  },
+  {
+    "project_name": "Talktopus",
+    "source_name": "talktopus",
+    "database_name": "talktopus",
+    "host": "source-db-3",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "metrics_reader",
+    "password": "metrics_reader",
+    "sslmode": "disable"
+  },
+  {
+    "project_name": "Insights Mesh",
+    "source_name": "insightsmesh",
+    "database_name": "insightsmesh",
+    "host": "source-db-4",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "metrics_reader",
+    "password": "metrics_reader",
+    "sslmode": "disable"
+  }
+]
