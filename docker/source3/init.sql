@@ -143,7 +143,10 @@ select
     now() - (random() * interval '45 days')
 from generate_series(1, 33000);
 
-analyze;
+-- No ANALYZE here: n_live_tup is already populated correctly by insert
+-- tracking. Running ANALYZE in this same init session races with the inserts'
+-- pending stat deltas and ends up double-counting n_live_tup (which is exactly
+-- what the collector reads). Autovacuum will analyze later for the planner.
 
 create role metrics_reader login password 'metrics_reader';
 grant connect on database talktopus to metrics_reader;

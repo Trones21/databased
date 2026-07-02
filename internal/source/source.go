@@ -5,6 +5,7 @@ package source
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/jackc/pgx/v5"
 
@@ -30,11 +31,20 @@ const installedFunctionQuery = `select schema_name, table_name, row_count
 from internal_metrics.get_table_row_counts();`
 
 // dsn builds a connection string for a source using resolved credentials.
+// Built via net/url so credentials are percent-encoded — passwords may contain
+// URL-significant characters like "/", "@", ":" (common in generated secrets)
+// without breaking connection-string parsing.
 func dsn(src config.Source, creds secrets.Credentials) string {
-	return fmt.Sprintf(
-		"postgres://%s:%s@%s:%d/%s?sslmode=%s",
-		creds.Username, creds.Password, src.Host, src.Port, src.DatabaseName, src.SSLMode,
-	)
+	q := url.Values{}
+	q.Set("sslmode", src.SSLMode)
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(creds.Username, creds.Password),
+		Host:     fmt.Sprintf("%s:%d", src.Host, src.Port),
+		Path:     "/" + src.DatabaseName,
+		RawQuery: q.Encode(),
+	}
+	return u.String()
 }
 
 // queryFor returns the read query for a source's collection mode.

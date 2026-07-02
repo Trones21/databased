@@ -139,7 +139,10 @@ select
     now() - (random() * interval '45 days')
 from generate_series(1, 96000);
 
-analyze;
+-- No ANALYZE here: n_live_tup is already correct from insert tracking. Running
+-- ANALYZE in this same init session races with the inserts' pending stat deltas
+-- and double-counts n_live_tup — exactly the value the collector reads.
+-- Autovacuum will analyze later for the planner.
 
 create role metrics_reader login password 'metrics_reader';
 grant connect on database insightsmesh to metrics_reader;

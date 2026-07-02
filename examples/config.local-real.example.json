@@ -1,0 +1,26 @@
+[
+  {
+    "project_name": "My App",
+    "source_name": "myapp_prod",
+    "database_name": "myapp_prod",
+    "host": "myapp-prod.abc123.us-east-1.rds.amazonaws.com",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "databased_reader_myapp",
+    "password": "${MYAPP_READER_PW}",
+    "sslmode": "require"
+  },
+  {
+    "project_name": "Other App",
+    "source_name": "other_prod",
+    "database_name": "other_prod",
+    "host": "other-prod.abc123.us-east-1.rds.amazonaws.com",
+    "port": 5432,
+    "engine": "postgres",
+    "collection_mode": "direct_stats",
+    "username": "databased_reader_other",
+    "password": "${OTHER_READER_PW}",
+    "sslmode": "require"
+  }
+]

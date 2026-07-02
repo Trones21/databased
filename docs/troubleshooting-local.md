@@ -125,6 +125,28 @@ docker compose up --build
 
 ---
 
+## `EACCES: permission denied` running the dashboard locally
+
+```
+Error: EACCES: permission denied, rmdir '.../web/node_modules/.vite/deps'
+```
+
+You ran the dashboard **both** in Docker and directly on your host. The Docker
+`web` container runs as root and used to write `node_modules` into the
+bind-mounted `./web`, leaving **root-owned** files (`.vite/`, an Alpine/musl
+`@rollup/...` build) that your local `vite` (running as you) can't remove.
+
+Fix — delete the root-owned bits and reinstall locally:
+
+```bash
+sudo rm -rf web/node_modules       # or just web/node_modules/.vite for the quick case
+cd web && npm install
+```
+
+The compose `web` service now keeps its `node_modules` in an anonymous volume, so
+this won't recur — but existing root-owned files from before that change still
+need the one-time cleanup above.
+
 ## "Cannot connect to the Docker daemon"
 
 Docker isn't running. Start Docker Desktop (macOS/Windows) or

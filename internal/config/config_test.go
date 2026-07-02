@@ -2,6 +2,17 @@ package config
 
 import "testing"
 
+func TestParseExpandsEnvInCredentials(t *testing.T) {
+	t.Setenv("TEST_READER_PW", "s3cret-from-env")
+	src, err := Parse([]byte(`[{"source_name":"s1","host":"h","database_name":"d","username":"reader","password":"${TEST_READER_PW}"}]`))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if src[0].Password != "s3cret-from-env" {
+		t.Errorf("password = %q, want expanded env value", src[0].Password)
+	}
+}
+
 func TestParseDefaults(t *testing.T) {
 	src, err := Parse([]byte(`[{"source_name":"s1","host":"h","database_name":"d"}]`))
 	if err != nil {

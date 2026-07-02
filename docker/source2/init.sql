@@ -1,8 +1,8 @@
 -- Sample source database: "Frame by Frame Social" (a film-still guessing game).
 -- Row counts are fixed to match the pre-baked snapshot history in
 -- docker/central-seed.sql, so the live collector's first snapshot continues the
--- dashboard charts smoothly. ANALYZE at the end makes pg_stat_user_tables report
--- those counts immediately.
+-- dashboard charts smoothly. n_live_tup (what the collector reads) is populated
+-- correctly by insert tracking — see the note where ANALYZE would normally go.
 
 create table users (
     id serial primary key,
@@ -92,7 +92,10 @@ select
     now() - (random() * interval '45 days')
 from generate_series(1, 17500);
 
-analyze;
+-- No ANALYZE here: n_live_tup is already correct from insert tracking. Running
+-- ANALYZE in this same init session races with the inserts' pending stat deltas
+-- and double-counts n_live_tup — exactly the value the collector reads.
+-- Autovacuum will analyze later for the planner.
 
 create role metrics_reader login password 'metrics_reader';
 grant connect on database fxf_prod to metrics_reader;

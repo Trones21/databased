@@ -124,3 +124,8 @@ services:
     ports: ["${WEB_HOST_PORT:-5173}:5173"]
     volumes:
       - ./web:/app
+      # Anonymous volume so the container's (root-owned, Alpine/musl) node_modules
+      # stays inside the container and never overwrites a local one on the host.
+      # Without this, running the dashboard both in Docker and locally clashes
+      # (root-owned .vite/deps → EACCES when local vite tries to clean it).
+      - /app/node_modules

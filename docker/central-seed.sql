@@ -53,7 +53,7 @@ with spec(project_name, source_name, schema_name, table_name, initial, target, c
 days(d) as (select generate_series(0, 44)),   -- 0 = ~45 days ago, 44 = today
 points as (
     select
-        s.project_name, s.source_name, s.table_name, s.initial, s.target,
+        s.project_name, s.source_name, s.schema_name, s.table_name, s.initial, s.target,
         d.d,
         power(d.d::numeric / 44, s.curve) as p   -- progress 0..1, accelerating
     from spec s cross join days d

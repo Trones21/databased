@@ -45,7 +45,7 @@ web/                Vue 3 + ECharts dashboard
 deploy/
   lambda/           build the Lambda zip
   terraform/aws/    EventBridge + Lambda + IAM (bring-your-own-DB)
-docker/             seed data for the sample source databases
+docker/             seed data for the 4 sample source DBs + central demo history
 examples/           example configs + the installed-function SQL
 ```
 
@@ -56,20 +56,58 @@ docker compose up --build
 # open http://localhost:5173
 ```
 
-This launches the central metrics DB, two seeded sample source databases
-("Apres Apply" and "Frame by Frame Social"), the API, the dashboard, and the
-collector looping every 60s so the charts fill in within a minute or two.
+This launches the central metrics DB, four seeded sample source databases
+("Apres Apply", "Frame by Frame Social", "Talktopus", and "Insights Mesh" — the
+last two modeled on real app schemas, Talktopus spanning `public` + `marketing`
+schemas), the API, the dashboard, and the collector looping every 60s. The
+dashboard comes up pre-populated with ~45 days of history (see
+[docker/central-seed.sql](docker/central-seed.sql)).
 
 Hitting an error? See [docs/troubleshooting-local.md](docs/troubleshooting-local.md)
 (port conflicts, stale data, Docker not running).
+
+## Deploying to your own databases (overview)
+
+The quick start runs everything in Docker with sample data. To point Databased at
+databases you actually run, it helps to see the whole shape first:
+
+```
+your source DBs ──(read-only role)──▶ collector ──▶ central metrics DB ──▶ API ──▶ dashboard
+ (bring your own)   reads row counts   (scheduled)   (Postgres you run)    (you host these)
+```
+
+The **collector** is a short-lived program that reads a list of your databases,
+connects to each with a **read-only** login, writes row-count snapshots to a
+**central** Postgres database, and exits — on a schedule. The **API + dashboard**
+read that central DB. You bring the databases; the Terraform module deploys
+**only the collector** (as an AWS Lambda). The central DB and the API/dashboard
+are yours to host (or just run the collector from cron/a container).
+
+The basic steps:
+
+1. Stand up a **central Postgres** DB and apply `migrations/`.
+2. Create a **read-only role** on each source DB — [docs/reader-roles.md](docs/reader-roles.md).
+3. Put the reader logins + central DB URL in **secrets** (env / `pass` / AWS —
+   never in the repo) — [docs/secrets.md](docs/secrets.md).
+4. Write your **sources config** (which databases to track).
+5. **Validate** it: `databased-collector -validate -config your-sources.json`.
+6. Optionally **dry-run locally** against the real DBs to confirm credentials.
+7. **Deploy the collector** (Terraform → Lambda), then the **API + dashboard**.
+8. Choose an **auth** mode (none for testing / Clerk / a proxy) — [docs/auth-setup.md](docs/auth-setup.md).
+
+Full walkthrough, assuming no Terraform/AWS/Clerk experience:
+**[docs/production-deploy.md](docs/production-deploy.md)**.
 
 ## Running the collector yourself
 
 The collector reads a JSON list of sources and writes snapshots to the central DB.
 
 ```bash
+# copy an example, fill in your sources, and keep it wherever you like —
+# -config takes any path, so your real config can live outside the repo.
+cp examples/config.aws.example.json ~/databased/sources.json
 export CENTRAL_DB_URL='postgres://user:pass@host:5432/databased?sslmode=require'
-go run ./cmd/collector -config examples/config.aws.json
+go run ./cmd/collector -config ~/databased/sources.json
 ```
 
 It runs once and exits — schedule it with whatever you already use (cron, a
@@ -136,23 +174,29 @@ go run ./cmd/api   # listens on :8080
 
 ## Auth
 
-The dashboard is private. Auth is enforced **independently** by both the
-frontend and the API.
+The dashboard is private, and auth is enforced **independently** by both the API
+and the frontend. It's **off unless you turn it on** — with no Clerk key the API
+runs open (dev only). Three paths — no-auth for testing, Clerk, or a proxy — with
+full Clerk-from-scratch setup are in **[docs/auth-setup.md](docs/auth-setup.md)**.
 
-- **Frontend:** set `VITE_CLERK_PUBLISHABLE_KEY` to require sign-in. Unset = open (dev only).
-- **API:** set `CLERK_JWKS_URL` (your Clerk instance's `/.well-known/jwks.json`)
-  to verify session JWTs, and `ALLOWED_EMAILS` to restrict to specific users:
-
-  ```bash
-  export CLERK_JWKS_URL='https://your-app.clerk.accounts.dev/.well-known/jwks.json'
-  export ALLOWED_EMAILS='me@example.com,teammate@example.com'
-  ```
-
-  The API reads the user's email from the `email` claim. Clerk's default session
-  token has no email claim — add one with a [Clerk JWT template](https://clerk.com/docs/backend-requests/making/jwt-templates)
-  mapping `{{user.primary_email_address}}` → `email` (or set `CLERK_EMAIL_CLAIM`).
+Quick reference (Clerk): API `CLERK_JWKS_URL` + optional `ALLOWED_EMAILS` /
+`CLERK_EMAIL_CLAIM`; frontend `VITE_CLERK_PUBLISHABLE_KEY`.
 
 ## Deployment
+
+**Start here: [docs/production-deploy.md](docs/production-deploy.md)** — a
+step-by-step walkthrough that assumes no Terraform / AWS / Clerk experience. See
+also the [overview above](#deploying-to-your-own-databases-overview).
+
+Two things worth knowing going in:
+
+- Each source database needs a **read-only role** for the collector to log in as.
+  It's not a build step or a hard dependency — it just has to exist, and its
+  password has to match what you give the app. Exact `psql` commands:
+  [docs/reader-roles.md](docs/reader-roles.md).
+- Auth is **off unless you turn it on** (no Clerk key = open API), so you can
+  deploy and verify the pipeline first, then lock it down:
+  [docs/auth-setup.md](docs/auth-setup.md).
 
 ### AWS: scheduled Lambda (recommended)
 
